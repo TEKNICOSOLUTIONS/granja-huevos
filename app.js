@@ -30,6 +30,8 @@ function ir(vista, boton) {
   if (vista === 'produccion') vistaProduccion();
   if (vista === 'tickets') vistaTickets();
   if (vista === 'catalogos') vistaCatalogos();
+  if (vista === 'planilla') vistaPlanilla();
+  if (vista === 'gastos') vistaGastos();
 }
 
 /* ---------- PRODUCCION ---------- */
@@ -49,8 +51,8 @@ async function vistaProduccion() {
     '<label>Huevos rotos</label><input id="p-rotos" type="number" value="0">' +
     '<label>Gallinas muertas</label><input id="p-muertas" type="number" value="0">' +
     '<button class="btn" onclick="guardarProduccion()">Guardar producción</button><div id="p-msg"></div></div>' +
-    '<div class="tarjeta"><h2>Últimos registros</h2><table><tr><th>Fecha</th><th>Galpón</th><th>Huevos</th><th>Rotos</th></tr>' +
-    (lista || []).map(r => '<tr><td>' + r.fecha + '</td><td>' + r.galpones.nombre + '</td><td>' + r.huevos_producidos + '</td><td>' + r.huevos_rotos + '</td></tr>').join('') +
+    '<div class="tarjeta"><h2>Últimos registros</h2><table><tr><th>Fecha</th><th>Galpón</th><th>Huevos</th><th>Rotos</th><th>Muertas</th></tr>' +
+    (lista || []).map(r => '<tr><td>' + r.fecha + '</td><td>' + r.galpones.nombre + '</td><td>' + r.huevos_producidos + '</td><td>' + r.huevos_rotos + '</td><td>' + r.gallinas_muertas + '</td></tr>').join('') +
     '</table></div>';
 }
 
@@ -157,6 +159,99 @@ async function imprimirTicket(numero) {
     'Cajas: ' + t.cajas + '<br>Precio por caja: ' + Q(t.precio_por_caja) + '<br><b>TOTAL: ' + Q(t.total) + '</b><hr>' +
     '<p style="text-align:center">Cobre solo este monto</p></body></html>');
   w.document.close(); w.print();
+}
+
+/* ---------- PLANILLA Y ANTICIPOS ---------- */
+async function vistaPlanilla() {
+  const { data: empleados } = await db.from('empleados').select('*').eq('activo', true).order('nombre');
+  const { data: anticipos } = await db.from('anticipos').select('*, empleados(nombre)').eq('descontado', false).order('fecha', { ascending: false });
+  const { data: pagos } = await db.from('planilla').select('*, empleados(nombre)').order('creado_en', { ascending: false }).limit(15);
+  const oe = (empleados || []).map(e => '<option value="' + e.id + '">' + e.nombre + '</option>').join('');
+  $('contenido').innerHTML =
+    '<div class="tarjeta"><h2>Nuevo empleado</h2>' +
+    '<label>Nombre</label><input id="e-nombre"><label>Puesto</label><input id="e-puesto">' +
+    '<label>Salario base por período</label><input id="e-salario" type="number" step="0.01">' +
+    '<label>Frecuencia de pago</label><select id="e-frec"><option value="semanal">Semanal</option><option value="quincenal" selected>Quincenal</option><option value="mensual">Mensual</option></select>' +
+    '<button class="btn sec" onclick="guardarEmpleado()">Guardar empleado</button></div>' +
+    '<div class="tarjeta"><h2>Anticipo a empleado</h2>' +
+    '<label>Empleado</label><select id="a-emp">' + oe + '</select>' +
+    '<label>Monto</label><input id="a-monto" type="number" step="0.01">' +
+    '<label>Motivo</label><input id="a-motivo">' +
+    '<button class="btn" onclick="guardarAnticipo()">Guardar anticipo</button></div>' +
+    '<div class="tarjeta"><h2>Anticipos pendientes de descontar</h2><table><tr><th>Fecha</th><th>Empleado</th><th>Monto</th><th>Motivo</th></tr>' +
+    (anticipos || []).map(a => '<tr><td>' + a.fecha + '</td><td>' + a.empleados.nombre + '</td><td>' + Q(a.monto) + '</td><td>' + (a.motivo || '') + '</td></tr>').join('') + '</table></div>' +
+    '<div class="tarjeta"><h2>Pagar planilla</h2>' +
+    '<label>Empleado</label><select id="pl-emp">' + oe + '</select>' +
+    '<label>Período desde</label><input id="pl-ini" type="date" value="' + hoy() + '">' +
+    '<label>Período hasta</label><input id="pl-fin" type="date" value="' + hoy() + '">' +
+    '<label>Bonos</label><input id="pl-bonos" type="number" step="0.01" value="0">' +
+    '<label>Otros descuentos</label><input id="pl-otros" type="number" step="0.01" value="0">' +
+    '<p style="font-size:13px;margin-top:8px">El salario base se toma del empleado y los anticipos pendientes se descuentan solos.</p>' +
+    '<button class="btn" onclick="pagarPlanilla()">Registrar pago</button><div id="pl-msg"></div></div>' +
+    '<div class="tarjeta"><h2>Pagos recientes</h2><table><tr><th>Fecha</th><th>Empleado</th><th>Salario</th><th>Anticipos</th><th>Total pagado</th></tr>' +
+    (pagos || []).map(p => '<tr><td>' + p.periodo_fin + '</td><td>' + p.empleados.nombre + '</td><td>' + Q(p.salario) + '</td><td>' + Q(p.descuento_anticipos) + '</td><td>' + Q(p.total_pagado) + '</td></tr>').join('') + '</table></div>';
+}
+
+async function guardarEmpleado() {
+  const { error } = await db.from('empleados').insert({
+    nombre: $('e-nombre').value, puesto: $('e-puesto').value,
+    salario_base: Number($('e-salario').value || 0), frecuencia_pago: $('e-frec').value
+  });
+  if (error) alert(error.message); else vistaPlanilla();
+}
+
+async function guardarAnticipo() {
+  const { error } = await db.from('anticipos').insert({
+    empleado_id: $('a-emp').value, monto: Number($('a-monto').value), motivo: $('a-motivo').value
+  });
+  if (error) alert(error.message); else vistaPlanilla();
+}
+
+async function pagarPlanilla() {
+  const empleado_id = $('pl-emp').value;
+  const { data: emp } = await db.from('empleados').select('salario_base').eq('id', empleado_id).single();
+  const { data: pend } = await db.from('anticipos').select('id, monto').eq('empleado_id', empleado_id).eq('descontado', false);
+  const totalAnticipos = (pend || []).reduce((s, a) => s + Number(a.monto), 0);
+  const { error } = await db.from('planilla').insert({
+    empleado_id: empleado_id,
+    periodo_inicio: $('pl-ini').value, periodo_fin: $('pl-fin').value,
+    salario: emp.salario_base,
+    bonos: Number($('pl-bonos').value || 0),
+    descuento_anticipos: totalAnticipos,
+    otros_descuentos: Number($('pl-otros').value || 0),
+    fecha_pago: hoy()
+  });
+  if (error) { $('pl-msg').innerHTML = aviso(error.message, true); return; }
+  if (pend && pend.length) {
+    await db.from('anticipos').update({ descontado: true }).in('id', pend.map(a => a.id));
+  }
+  vistaPlanilla();
+}
+
+/* ---------- GASTOS EXTRAS ---------- */
+async function vistaGastos() {
+  const { data: gastos } = await db.from('gastos').select('*').order('fecha', { ascending: false }).limit(25);
+  const total = (gastos || []).reduce((s, g) => s + Number(g.monto), 0);
+  $('contenido').innerHTML =
+    '<div class="tarjeta"><h2>Nuevo gasto</h2>' +
+    '<label>Fecha</label><input id="ga-fecha" type="date" value="' + hoy() + '">' +
+    '<label>Categoría</label><select id="ga-cat"><option value="equipo">Equipo</option><option value="material">Material</option><option value="mantenimiento">Mantenimiento</option><option value="transporte">Transporte</option><option value="servicios">Servicios</option><option value="otros">Otros</option></select>' +
+    '<label>Descripción</label><input id="ga-desc">' +
+    '<label>Monto</label><input id="ga-monto" type="number" step="0.01">' +
+    '<label>Proveedor</label><input id="ga-prov">' +
+    '<button class="btn" onclick="guardarGasto()">Guardar gasto</button><div id="ga-msg"></div></div>' +
+    '<div class="tarjeta"><h2>Últimos gastos (suman ' + Q(total) + ')</h2><table><tr><th>Fecha</th><th>Categoría</th><th>Descripción</th><th>Proveedor</th><th>Monto</th></tr>' +
+    (gastos || []).map(g => '<tr><td>' + g.fecha + '</td><td>' + g.categoria + '</td><td>' + g.descripcion + '</td><td>' + (g.proveedor || '') + '</td><td>' + Q(g.monto) + '</td></tr>').join('') + '</table></div>';
+}
+
+async function guardarGasto() {
+  const { error } = await db.from('gastos').insert({
+    fecha: $('ga-fecha').value, categoria: $('ga-cat').value,
+    descripcion: $('ga-desc').value, monto: Number($('ga-monto').value),
+    proveedor: $('ga-prov').value
+  });
+  if (error) $('ga-msg').innerHTML = aviso(error.message, true);
+  else vistaGastos();
 }
 
 iniciar();
