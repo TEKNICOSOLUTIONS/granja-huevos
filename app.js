@@ -121,7 +121,7 @@ async function vistaTickets() {
     '<div class="tarjeta"><h2>Tickets recientes</h2><table><tr><th>No.</th><th>Fecha</th><th>Cliente</th><th>Rutero</th><th>Cajas</th><th>Total</th><th>Estado</th><th></th></tr>' +
     (tickets || []).map(t => '<tr><td>' + t.numero + '</td><td>' + t.fecha + '</td><td>' + t.clientes.nombre + '</td><td>' + t.ruteros.nombre + '</td><td>' + t.cajas + '</td><td>' + Q(t.total) + '</td><td>' + t.estado + '</td>' +
       '<td><button onclick="imprimirTicket(' + t.numero + ')">Imprimir</button> ' +
-      (t.estado === 'emitido' || t.estado === 'entregado' ? '<button onclick="cobrarTicket(\'' + t.id + '\',' + t.total + ')">Cobrado</button>' : '') + '</td></tr>').join('') +
+      (t.estado === 'emitido' || t.estado === 'entregado' ? '<button onclick="cobrarTicket(\'' + t.id + '\',' + t.total + ')">Cobrado</button> <button onclick="anularTicket(\'' + t.id + '\',' + t.numero + ')">Anular</button>' : '') + '</td></tr>').join('') +
     '</table></div>';
 }
 
@@ -140,6 +140,12 @@ async function crearTicket() {
 async function cobrarTicket(id, total) {
   await db.from('tickets').update({ estado: 'cobrado', monto_cobrado: total, fecha_cobro: new Date().toISOString() }).eq('id', id);
   vistaTickets();
+}
+
+async function anularTicket(id, numero) {
+  if (!confirm('¿Anular el ticket número ' + numero + '? Quedará marcado como anulado.')) return;
+  const { error } = await db.from('tickets').update({ estado: 'anulado' }).eq('id', id);
+  if (error) alert(error.message); else vistaTickets();
 }
 
 async function imprimirTicket(numero) {
