@@ -32,6 +32,7 @@ function ir(vista, boton) {
   if (vista === 'catalogos') vistaCatalogos();
   if (vista === 'planilla') vistaPlanilla();
   if (vista === 'gastos') vistaGastos();
+  if (vista === 'concentrado') vistaConcentrado();
 }
 
 /* ---------- PRODUCCION ---------- */
@@ -252,6 +253,93 @@ async function guardarGasto() {
   });
   if (error) $('ga-msg').innerHTML = aviso(error.message, true);
   else vistaGastos();
+}
+
+/* ---------- CONCENTRADO ---------- */
+async function vistaConcentrado() {
+  const { data: mats } = await db.from('materias_primas').select('*').order('nombre');
+  const { data: galpones } = await db.from('galpones').select('*').eq('activo', true).order('nombre');
+  const { data: compras } = await db.from('compras_materia_prima').select('*, materias_primas(nombre, unidad)').order('fecha', { ascending: false }).limit(10);
+  const { data: lotes } = await db.from('lotes_concentrado').select('*').order('fecha', { ascending: false }).limit(10);
+  const { data: consumo } = await db.from('consumo_concentrado').select('*, galpones(nombre)').order('fecha', { ascending: false }).limit(10);
+  const om = (mats || []).map(m => '<option value="' + m.id + '">' + m.nombre + ' (' + m.unidad + ')</option>').join('');
+  const og = (galpones || []).map(g => '<option value="' + g.id + '">' + g.nombre + '</option>').join('');
+  const filasIngredientes = (mats || []).map(m =>
+    '<tr><td>' + m.nombre + '</td><td><input type="number" step="0.01" class="ing" data-id="' + m.id + '" placeholder="0"></td></tr>').join('');
+  $('contenido').innerHTML =
+    '<div class="tarjeta"><h2>Materias primas en bodega</h2><table><tr><th>Materia prima</th><th>Existencia</th><th>Costo unitario</th></tr>' +
+    (mats || []).map(m => '<tr><td>' + m.nombre + '</td><td>' + Number(m.existencia).toFixed(2) + ' ' + m.unidad + '</td><td>' + Q(m.costo_unitario) + '</td></tr>').join('') + '</table>' +
+    '<label>Nueva materia prima</label><input id="m-nombre" placeholder="Maíz, soya, sal...">' +
+    '<label>Unidad</label><input id="m-unidad" value="qq">' +
+    '<button class="btn sec" onclick="guardarMateria()">Guardar materia prima</button></div>' +
+    '<div class="tarjeta"><h2>Compra de materia prima</h2>' +
+    '<label>Fecha</label><input id="co-fecha" type="date" value="' + hoy() + '">' +
+    '<label>Materia prima</label><select id="co-mat">' + om + '</select>' +
+    '<label>Cantidad</label><input id="co-cant" type="number" step="0.01">' +
+    '<label>Costo por unidad</label><input id="co-costo" type="number" step="0.01">' +
+    '<label>Proveedor</label><input id="co-prov">' +
+    '<button class="btn" onclick="guardarCompra()">Guardar compra</button><div id="co-msg"></div>' +
+    '<table><tr><th>Fecha</th><th>Materia</th><th>Cantidad</th><th>Total</th></tr>' +
+    (compras || []).map(c => '<tr><td>' + c.fecha + '</td><td>' + c.materias_primas.nombre + '</td><td>' + c.cantidad + '</td><td>' + Q(c.total) + '</td></tr>').join('') + '</table></div>' +
+    '<div class="tarjeta"><h2>Preparar lote de concentrado</h2>' +
+    '<label>Fecha</label><input id="lo-fecha" type="date" value="' + hoy() + '">' +
+    '<label>Quintales producidos</label><input id="lo-qq" type="number" step="0.01">' +
+    '<p style="font-size:13px;margin-top:8px">Escribe cuánto se usó de cada materia prima. Se descuenta de la bodega.</p>' +
+    '<table><tr><th>Materia prima</th><th>Cantidad usada</th></tr>' + filasIngredientes + '</table>' +
+    '<button class="btn" onclick="guardarLote()">Guardar lote</button><div id="lo-msg"></div>' +
+    '<table><tr><th>Fecha</th><th>Quintales producidos</th></tr>' +
+    (lotes || []).map(l => '<tr><td>' + l.fecha + '</td><td>' + l.quintales_producidos + '</td></tr>').join('') + '</table></div>' +
+    '<div class="tarjeta"><h2>Consumo diario por galpón</h2>' +
+    '<label>Fecha</label><input id="cn-fecha" type="date" value="' + hoy() + '">' +
+    '<label>Galpón</label><select id="cn-galpon">' + og + '</select>' +
+    '<label>Quintales consumidos</label><input id="cn-qq" type="number" step="0.01">' +
+    '<button class="btn" onclick="guardarConsumo()">Guardar consumo</button><div id="cn-msg"></div>' +
+    '<table><tr><th>Fecha</th><th>Galpón</th><th>Quintales</th></tr>' +
+    (consumo || []).map(c => '<tr><td>' + c.fecha + '</td><td>' + c.galpones.nombre + '</td><td>' + c.quintales_consumidos + '</td></tr>').join('') + '</table></div>';
+}
+
+async function guardarMateria() {
+  const { error } = await db.from('materias_primas').insert({ nombre: $('m-nombre').value, unidad: $('m-unidad').value || 'qq' });
+  if (error) alert(error.message); else vistaConcentrado();
+}
+
+async function guardarCompra() {
+  const materia_prima_id = $('co-mat').value;
+  const cantidad = Number($('co-cant').value);
+  const costo = Number($('co-costo').value);
+  const { error } = await db.from('compras_materia_prima').insert({
+    fecha: $('co-fecha').value, materia_prima_id: materia_prima_id,
+    cantidad: cantidad, costo_unitario: costo, proveedor: $('co-prov').value
+  });
+  if (error) { $('co-msg').innerHTML = aviso(error.message, true); return; }
+  const { data: m } = await db.from('materias_primas').select('existencia').eq('id', materia_prima_id).single();
+  await db.from('materias_primas').update({ existencia: Number(m.existencia) + cantidad, costo_unitario: costo }).eq('id', materia_prima_id);
+  vistaConcentrado();
+}
+
+async function guardarLote() {
+  const qq = Number($('lo-qq').value);
+  if (!qq) { $('lo-msg').innerHTML = aviso('Escribe los quintales producidos.', true); return; }
+  const usados = [];
+  document.querySelectorAll('.ing').forEach(i => { const c = Number(i.value); if (c > 0) usados.push({ id: i.dataset.id, cantidad: c }); });
+  if (!usados.length) { $('lo-msg').innerHTML = aviso('Escribe la cantidad usada de al menos una materia prima.', true); return; }
+  const { data: lote, error } = await db.from('lotes_concentrado').insert({ fecha: $('lo-fecha').value, quintales_producidos: qq }).select().single();
+  if (error) { $('lo-msg').innerHTML = aviso(error.message, true); return; }
+  for (const u of usados) {
+    await db.from('lote_ingredientes').insert({ lote_id: lote.id, materia_prima_id: u.id, cantidad: u.cantidad });
+    const { data: m } = await db.from('materias_primas').select('existencia').eq('id', u.id).single();
+    await db.from('materias_primas').update({ existencia: Number(m.existencia) - u.cantidad }).eq('id', u.id);
+  }
+  vistaConcentrado();
+}
+
+async function guardarConsumo() {
+  const { error } = await db.from('consumo_concentrado').upsert({
+    fecha: $('cn-fecha').value, galpon_id: $('cn-galpon').value,
+    quintales_consumidos: Number($('cn-qq').value || 0)
+  }, { onConflict: 'fecha,galpon_id' });
+  if (error) $('cn-msg').innerHTML = aviso(error.message, true);
+  else vistaConcentrado();
 }
 
 iniciar();
