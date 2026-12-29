@@ -22,3 +22,90 @@ td { padding:8px; border-bottom:1px solid #eee; }
 .login { max-width:340px; margin:60px auto; }
 .oculto { display:none; }
 @media print { header, nav, .btn, .noprint { display:none !important; } body { background:#fff; } }
+
+/* ===== Estilo granja: colores vivos ===== */
+@media screen {
+  :root {
+    --verde: #2e9e44;
+    --verde-oscuro: #1b6e2e;
+    --amarillo: #ffc933;
+    --naranja: #f08a24;
+    --crema: #fff6dc;
+  }
+
+  body {
+    background: var(--crema) !important;
+    font-family: 'Segoe UI', Arial, sans-serif;
+  }
+
+  header {
+    background: linear-gradient(90deg, var(--verde-oscuro), var(--verde)) !important;
+    color: #fff !important;
+    border-bottom: 5px solid var(--amarillo);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+  }
+  header * { color: #fff; }
+
+  nav { background: var(--verde-oscuro) !important; }
+  nav button, nav a {
+    background: transparent !important;
+    color: #fff !important;
+    border: none;
+    padding: 12px 16px;
+    font-weight: 600;
+    cursor: pointer;
+    border-bottom: 4px solid transparent;
+  }
+  nav button:hover, nav a:hover {
+    background: var(--verde) !important;
+  }
+  nav button.activo, nav button.active, nav a.activo, nav a.active, nav .activo, nav .active {
+    background: var(--amarillo) !important;
+    color: #3a2a00 !important;
+    border-bottom: 4px solid var(--naranja);
+  }
+
+  h1, h2, h3 { color: var(--verde-oscuro) !important; }
+
+  section, .card, .tarjeta, form {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+    border-top: 4px solid var(--amarillo);
+  }
+
+  input, select, textarea {
+    border: 2px solid #cfe8d3 !important;
+    border-radius: 8px !important;
+    padding: 9px !important;
+    background: #fff;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--verde) !important;
+    box-shadow: 0 0 0 3px rgba(46,158,68,0.2);
+  }
+
+  button {
+    background: var(--verde) !important;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 10px !important;
+    padding: 10px 18px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  }
+  button:hover { background: var(--verde-oscuro) !important; }
+  nav button { box-shadow: none; border-radius: 0 !important; }
+
+  table { border-collapse: collapse; width: 100%; }
+  th {
+    background: var(--naranja) !important;
+    color: #fff !important;
+    padding: 10px;
+  }
+  td { padding: 9px; border-bottom: 1px solid #f1e2b8; }
+  tr:nth-child(even) td { background: #fffbed; }
+}
+
