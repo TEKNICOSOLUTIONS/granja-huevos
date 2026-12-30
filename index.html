@@ -3,14 +3,27 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Granja Huevos</title>
+<title>Avícola López</title>
 <link rel="stylesheet" href="style.css">
+<style>
+nav,#subnav{display:flex;flex-wrap:wrap;gap:6px}
+#subnav{padding:8px;justify-content:center}
+#subnav button{padding:8px 14px;border-radius:20px;border:1px solid #2e7d32;background:#fff;color:#222}
+#subnav button.activo{background:#2e7d32;color:#fff}
+.cifras{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cifra{padding:12px;border-radius:10px;background:#fff8e1;color:#222}
+.cifra b{display:block;font-size:20px}
+.fila{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.fila span{width:72px}.fila i{display:block;height:14px;border-radius:4px}
+.fila div{flex:1}
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
 <div id="pantalla-login" class="login tarjeta">
-  <h2>Granja Huevos</h2>
+  <img src="logo.png" alt="" style="max-width:140px" onerror="this.remove()">
+  <h2>Avícola López</h2>
   <label>Correo</label><input id="email" type="email">
   <label>Contraseña</label><input id="clave" type="password">
   <button class="btn" onclick="entrar()">Entrar</button>
@@ -18,19 +31,14 @@
 </div>
 
 <div id="app" class="oculto">
-  <header><h1>Granja <span>Huevos</span></h1><button class="btn sec" style="width:auto;margin:0;padding:8px 12px" onclick="salir()">Salir</button></header>
-  <nav>
-    <button class="activo" onclick="ir('produccion',this)">Producción</button>
-    <button onclick="ir('tickets',this)">Tickets</button>
-    <button onclick="ir('catalogos',this)">Clientes y ruteros</button>
-    <button onclick="ir('planilla',this)">Planilla</button>
-    <button onclick="ir('gastos',this)">Gastos</button>
-    <button onclick="ir('concentrado',this)">Concentrado</button>
-  </nav>
+  <header><h1>Avícola <span>López</span></h1><button class="btn sec" style="width:auto;margin:0;padding:8px 12px" onclick="salir()">Salir</button></header>
+  <nav id="secciones"></nav>
+  <div id="subnav"></div>
   <main id="contenido"></main>
 </div>
 
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="inicio.js"></script>
 </body>
 </html>
