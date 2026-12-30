@@ -342,4 +342,4 @@ async function guardarConsumo() {
   else vistaConcentrado();
 }
 
-iniciar();
+
