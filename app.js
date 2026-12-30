@@ -155,7 +155,7 @@ async function imprimirTicket(numero) {
   const { data: t } = await db.from('tickets').select('*, clientes(nombre), ruteros(nombre)').eq('numero', numero).single();
   const w = window.open('', '_blank', 'width=320,height=500');
   w.document.write('<html><body style="font-family:monospace;width:58mm;font-size:13px">' +
-    '<h3 style="text-align:center">GRANJA HUEVOS</h3><hr>' +
+    '<h3 style="text-align:center">AVICOLA LOPEZ</h3><hr>' +
     'Ticket No. ' + t.numero + '<br>Fecha: ' + t.fecha + '<br>Cliente: ' + t.clientes.nombre + '<br>Rutero: ' + t.ruteros.nombre + '<hr>' +
     'Cajas: ' + t.cajas + '<br>Precio por caja: ' + Q(t.precio_por_caja) + '<br><b>TOTAL: ' + Q(t.total) + '</b><hr>' +
     '<p style="text-align:center">Cobre solo este monto</p></body></html>');
